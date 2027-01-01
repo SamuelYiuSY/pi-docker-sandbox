@@ -1,0 +1,32 @@
+# Use Node.js 24 on Debian Bookworm Slim.
+FROM node:24-bookworm-slim
+
+# Install common utilities used by Pi and its tools.
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends \
+    bash \
+    ca-certificates \
+    git \
+    ripgrep \
+    python3 \
+    python3-pip \
+    python3-dev \
+    iputils-ping \
+    curl \
+  && rm -rf /var/lib/apt/lists/*
+
+# Install Pi Coding Agent globally.
+RUN npm install -g --ignore-scripts @earendil-works/pi-coding-agent
+
+# Default working directory.
+WORKDIR /workspace
+
+# Choose ONE entrypoint below by uncommenting the desired line.
+# Make sure the other entrypoint remains commented out.
+
+# Option 1: Start Pi automatically when the container launches.
+# ENTRYPOINT ["pi"]
+
+# Option 2: Start an interactive Bash shell instead.
+# This lets you inspect files, run commands, and start Pi manually by entering `pi` in the CLI.
+ENTRYPOINT ["/bin/bash"]
