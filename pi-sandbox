@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# =============================================================================
+# pi-sandbox
+#
+# Start an interactive Docker container for Pi Coding Agent.
+#
+# The container shares the host's Pi configuration and current project
+# directory, while protecting selected configuration files from modification.
+#
+# Run this script from the project directory you want Pi to work on.
+# =============================================================================
+
+# Exit immediately if a command fails or an unset variable is referenced.
+set -euo pipefail
+
+# Host Pi configuration directory.
+# Pi uses $HOME/.pi/agent for its global configuration.
+P="$HOME/.pi/agent"
+
+# ---------------------------------------------------------------------------
+# Prepare host-side configuration files.
+# ---------------------------------------------------------------------------
+
+# Create the configuration directory if it does not exist.
+mkdir -p "$P"
+
+# Ensure the files that will be mounted read-only exist.
+#
+# Docker may create a directory instead of a file if a bind-mount source
+# file does not exist. Creating these files beforehand avoids that problem.
+#
+# An empty auth.json is valid JSON.
+# An empty AGENTS.md is a valid Markdown file.
+[ -f "$P/auth.json" ] || printf '{}\n' > "$P/auth.json"
+[ -f "$P/AGENTS.md" ] || touch "$P/AGENTS.md"
+
+# Prepare the persistent npm cache directory.
+mkdir -p "$HOME/.npm"
+
+# ---------------------------------------------------------------------------
+# Start the container.
+# ---------------------------------------------------------------------------
+
+# Docker options:
+#
+# --rm
+#   Automatically remove the container when it exits.
+#
+# -it
+#   Allocate an interactive terminal for Bash and Pi's TUI.
+#
+# --network host
+#   Share the host network namespace.
+#   This allows access to locally running services, for example:
+#     localhost:1234  - LM Studio
+#     localhost:11434 - Ollama
+#
+# --user UID:GID
+#   Run as the current host user rather than root.
+#   Files created in mounted directories will therefore belong to you.
+#
+# -e HOME
+#   Preserve the host's HOME path inside the container.
+#   Pi will find its configuration at the same absolute path.
+#
+# --tmpfs HOME
+#   Create a temporary writable home directory in RAM.
+#   This prevents tools from failing when they need to write temporary
+#   files under HOME. The temporary filesystem disappears when the
+#   container exits.
+#
+# ---------------------------------------------------------------------------
+# Volume mounts:
+#
+# ~/.pi/agent
+#   Mounted read-write so Pi can update settings, models, extensions,
+#   skills, prompts, themes, and other configuration.
+#
+# ~/.pi/agent/auth.json
+#   Mounted read-only to prevent changes to API keys and OAuth tokens.
+#
+# ~/.pi/agent/AGENTS.md
+#   Mounted read-only to protect global Pi instructions.
+#
+# ~/.npm
+#   Persistent npm cache shared with the host.
+#
+# ~/.nvm/versions/node/v24.22.0/lib/node_modules
+#   Expose globally installed Node.js modules from the host.
+#   This helps maintain compatibility with Pi extensions or tools
+#   that depend on globally installed npm packages.
+#   This is a read-write mount.
+#
+# Current project directory
+#   Mounted read-write at the SAME absolute path as on the host.
+#   This keeps project paths consistent between host and container.
+#
+# -w "$PWD"
+#   Start Bash in the current project directory.
+#
+# ---------------------------------------------------------------------------
+
+docker run --rm -it \
+  --network host \
+  --user "$(id -u):$(id -g)" \
+  -e HOME="$HOME" \
+  --tmpfs "$HOME:rw,uid=$(id -u),gid=$(id -g),mode=700" \
+  -v "$P:$P" \
+  -v "$P/auth.json:$P/auth.json:ro" \
+  -v "$P/AGENTS.md:$P/AGENTS.md:ro" \
+  -v "$HOME/.npm:$HOME/.npm" \
+  -v "$HOME/.nvm/versions/node/v24.22.0/lib/node_modules:$HOME/.nvm/versions/node/v24.22.0/lib/node_modules" \
+  -v "$PWD:$PWD" \
+  -w "$PWD" \
+  pi-sandbox
