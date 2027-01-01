@@ -2,7 +2,7 @@
 
 My personal configuration for running [Pi Agent](https://github.com/earendil-works/pi) inside a Docker container on my Linux machine.
 
-This setup provides a degree of isolation while sharing Pi's configuration, project files, host Node.js global modules, and local services.
+This setup provides a degree of isolation while sharing Pi's configuration, project files, host Node.js global modules, and local services. This is not a completely isolated sandbox.
 
 What this setup provides:
 - Workspace isolation: Pi starts in the mounted project directory. Other host directories and files are not explicitly exposed through the workspace mount, reducing accidental access and removal to unrelated personal files.
